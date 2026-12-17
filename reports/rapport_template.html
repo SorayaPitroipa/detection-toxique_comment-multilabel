@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport d'avancement</title>
+<style>
+  @page { size: A4; margin: 16mm 18mm 16mm 18mm; }
+  body { font-family: "Cambria", "Georgia", serif; font-size: 10pt; line-height: 1.38; color: #111; }
+  h1 { font-size: 18pt; margin: 0 0 2pt 0; }
+  .subtitle { font-style: italic; color: #444; margin: 0 0 3pt 0; }
+  .meta { font-size: 9pt; color: #444; margin-bottom: 8pt; }
+  h2 { font-size: 13pt; margin: 12pt 0 4pt 0; break-after: avoid; page-break-after: avoid; }
+  h3 { font-size: 10.6pt; margin: 8pt 0 3pt 0; break-after: avoid; page-break-after: avoid; }
+  p { margin: 3pt 0 5pt 0; text-align: justify; }
+  ul { margin: 2pt 0 5pt 0; padding-left: 15pt; }
+  li { margin-bottom: 2pt; text-align: justify; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 2pt 0; font-size: 8.7pt; page-break-inside: avoid; }
+  th, td { border-top: 1px solid #ccc; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+  thead th { border-top: 1.5px solid #111; border-bottom: 1px solid #111; }
+  tbody tr:last-child td { border-bottom: 1.5px solid #111; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .cap { font-size: 8.3pt; color: #555; text-align: center; margin: 2pt 0 8pt 0; break-before: avoid; page-break-before: avoid; }
+  .k { font-weight: bold; }
+  .annexe { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Rapport d'avancement</h1>
+<p class="subtitle">Détection de la haine, du harcèlement et du spam dans des commentaires courts : étude des leviers d'entraînement d'un modèle de classification multi-label</p>
+<p class="meta">Soraya Pitroipa, {{derived.today}}. Dépôt : {{derived.repo_url}}</p>
+
+<h2>1. Proposition de départ</h2>
+<p>Le projet traite la détection de contenus toxiques comme une <b>classification multi-label</b> : six labels non exclusifs, corrélés et très déséquilibrés, de {{eda.train.prevalence_pct.threat:.2f}} % pour threat à {{eda.train.prevalence_pct.toxic:.2f}} % pour toxic. Une septième sortie, spam, est apprise sur un corpus dédié.</p>
+<p>La question de recherche est la suivante : quels leviers d'entraînement améliorent réellement un modèle compact, en particulier sur les classes rares, et ces conclusions se transfèrent-elles à un modèle pré-entraîné ? Les leviers étudiés sont ceux du sujet : régularisation, optimisation, traitement du déséquilibre et seuils de décision. Six hypothèses sont posées avant toute expérience.</p>
+<p>Le modèle principal est une architecture hybride que nous avons conçue, notée D, qui combine les caractères, la casse et un BiGRU avec attention. Elle est comparée à un BiGRU avec attention, à DistilRoBERTa et à deux baselines.</p>
+
+<h2>2. Plus-value du projet</h2>
+<ul>
+<li><span class="k">Une évaluation sans fuite.</span> L'audit a retiré {{pre.rows_removed_leak:,d}} commentaires d'entraînement quasi identiques à des commentaires du test, qui auraient faussé l'évaluation.</li>
+<li><span class="k">Une étude contrôlée des leviers.</span> Chaque levier est isolé, testé sur plusieurs graines et validé statistiquement, pour savoir lequel améliore quoi, classe par classe.</li>
+<li><span class="k">Un modèle déployable.</span> D compte {{mod.D_Hybrid.params.total_m}} millions de paramètres et répond en {{mod.D_Hybrid.latency.len_256.p95_ms:.0f}} ms sur un seul cœur de processeur, contre 82 millions de paramètres pour la référence pré-entraînée.</li>
+<li><span class="k">Une modération responsable.</span> Les décisions passent par trois zones, retrait, revue humaine ou publication, avec un audit des biais et une explication de chaque décision.</li>
+</ul>
+
+<h2>3. Méthodologie et outils</h2>
+<table>
+<thead><tr><th style="width:12%">Couche</th><th style="width:46%">Méthode</th><th style="width:28%">Outils</th><th>État</th></tr></thead>
+<tbody>
+<tr><td>Data</td><td>Contrôle d'intégrité, exploration, normalisation, dédoublonnage, découpage stratifié en 10 plis</td><td>pandas, datasketch, iterative-stratification</td><td>Terminé</td></tr>
+<tr><td>ML</td><td>Baselines, puis réseaux A et D, puis DistilRoBERTa ; étude des leviers par sensibilité, recherche jointe et ablations</td><td>scikit-learn, PyTorch, transformers, Optuna</td><td>Baselines terminées, réseaux en cours</td></tr>
+<tr><td>Évaluation</td><td>PR-AUC, seuils par classe, calibration, intervalles de confiance, audit de biais, explicabilité</td><td>scikit-learn, SHAP, Captum, LIME</td><td>Baselines évaluées</td></tr>
+<tr><td>Back</td><td>API de prédiction renvoyant les scores, la zone de décision et l'explication</td><td>FastAPI, Docker</td><td>À faire</td></tr>
+<tr><td>Front</td><td>Interface de modération : scores par label, mots déterminants surlignés, file de revue humaine</td><td>Streamlit</td><td>À faire</td></tr>
+</tbody></table>
+<p class="cap">Tableau 1. Méthodologie et outils par couche.</p>
+
+<h2>4. Travaux réalisés</h2>
+<table>
+<thead><tr><th style="width:28%">Étape</th><th>Résultat</th></tr></thead>
+<tbody>
+<tr><td>Étude de cadrage</td><td>Formalisation, métriques, contraintes, critères de succès, comparaison de quatre architectures, six hypothèses, 24 références</td></tr>
+<tr><td>Collecte des corpus</td><td>Jigsaw, HateXplain, Davidson et al., YouTube Spam : téléchargés, mesurés et versionnés</td></tr>
+<tr><td>Exploration</td><td>Prévalences, corrélations entre labels, longueurs, usage des majuscules, biais liés aux identités</td></tr>
+<tr><td>Prétraitement</td><td>{{pre.n_train_raw:,d}} exemples ramenés à {{pre.n_train_final:,d}} ; 10 plis équilibrés à {{pre.folds.max_abs_prevalence_deviation_pct_points:.3f}} point près</td></tr>
+<tr><td>Baselines</td><td>Prédicteur constant et TF-IDF avec régression logistique, évalués en validation croisée puis sur le test officiel</td></tr>
+<tr><td>Architectures A et D</td><td>Implémentées, dimensionnées et chronométrées</td></tr>
+<tr><td>Dépôt</td><td>Données, code et documents versionnés ; chaque résultat est reproductible par un script</td></tr>
+</tbody></table>
+<p class="cap">Tableau 2. Travaux réalisés.</p>
+
+<h2>5. Résultats de cette étape</h2>
+<h3>5.1 Audit des données</h3>
+<table>
+<thead><tr><th>Constat</th><th class="n">Mesure</th><th>Décision</th></tr></thead>
+<tbody>
+<tr><td>Quasi-doublons dans l'entraînement</td><td class="n">{{pre.n_rows_in_clusters_size_gt1:,d}} lignes</td><td>Une seule copie conservée</td></tr>
+<tr><td>Doublons aux labels contradictoires</td><td class="n">{{pre.rows_removed_contradictory:d}} lignes</td><td>Retirés</td></tr>
+<tr><td>Commentaires d'entraînement présents dans le test</td><td class="n">{{pre.rows_removed_leak:,d}} lignes</td><td>Retirés</td></tr>
+<tr><td>Prévalence de severe_toxic, entraînement puis test</td><td class="n">{{eda.train.prevalence_pct.severe_toxic:.2f}} % puis {{eda.test.prevalence_pct.severe_toxic:.2f}} %</td><td>Seuils à contrôler</td></tr>
+<tr><td>Majuscules criées, commentaires toxiques puis sains</td><td class="n">{{eda.shouting.pct_among_toxic:.1f}} % puis {{eda.shouting.pct_among_non_toxic:.1f}} %</td><td>Indicateurs de casse dans D</td></tr>
+<tr><td>Part toxique des commentaires citant « gay », pour {{eda.identity_terms_train.global_toxic_pct:.1f}} % en moyenne</td><td class="n">{{eda.identity_terms_train.terms.gay.pct_toxic:.1f}} %</td><td>Audit de biais</td></tr>
+</tbody></table>
+<p class="cap">Tableau 3. Principaux constats de l'audit des données.</p>
+
+<h3>5.2 Baselines</h3>
+<table>
+<thead><tr><th>Modèle</th><th class="n">PR-AUC macro</th><th class="n">IC à 95 %</th><th class="n">ROC-AUC</th><th class="n">F1 macro</th></tr></thead>
+<tbody>
+<tr><td>Prédicteur constant</td><td class="n">{{base.baseline0_constant.test_pr_auc_macro_equals_mean_prevalence:.3f}}</td><td class="n"></td><td class="n">0,500</td><td class="n">0</td></tr>
+<tr><td>TF-IDF et régression logistique</td><td class="n"><b>{{base.test.pr_auc_macro:.3f}}</b></td><td class="n">{{base.test.pr_auc_macro_ci95_bootstrap.0:.3f}} à {{base.test.pr_auc_macro_ci95_bootstrap.1:.3f}}</td><td class="n">{{base.test.roc_auc_mean:.3f}}</td><td class="n">{{base.test.f1_macro_at_cv_thresholds:.3f}}</td></tr>
+</tbody></table>
+<p class="cap">Tableau 4. Résultats sur le test officiel de {{eda.test.n:,d}} commentaires. Le détail par label figure en annexe.</p>
+<p>Le prédicteur constant atteint {{base.baseline0_constant.test_subset_accuracy_all_zero:.1fP}} % d'exactitude sans rien détecter, ce qui écarte cette métrique. Sur threat, la ROC-AUC atteint {{base.test.per_label.threat.roc_auc:.3f}} mais la PR-AUC seulement {{base.test.per_label.threat.pr_auc:.3f}} : la PR-AUC est donc retenue pour comparer les modèles. À précision 0,90, la baseline ne retrouve que {{base.test.per_label.threat.recall_at_precision_0.90:.0fP}} % des menaces. C'est sur ces classes rares que l'étude des leviers a le plus à apporter.</p>
+
+<h3>5.3 Architectures</h3>
+<table>
+<thead><tr><th>Architecture</th><th class="n">Paramètres</th><th class="n">Latence, 64 mots</th><th class="n">Latence, 256 mots</th></tr></thead>
+<tbody>
+<tr><td>A. BiGRU avec attention</td><td class="n">{{mod.A_BiGRUAtt.params.total_m}} M</td><td class="n">{{mod.A_BiGRUAtt.latency.len_64.p95_ms:.0f}} ms</td><td class="n">{{mod.A_BiGRUAtt.latency.len_256.p95_ms:.0f}} ms</td></tr>
+<tr><td>D. Hybride proposé</td><td class="n">{{mod.D_Hybrid.params.total_m}} M</td><td class="n">{{mod.D_Hybrid.latency.len_64.p95_ms:.0f}} ms</td><td class="n">{{mod.D_Hybrid.latency.len_256.p95_ms:.0f}} ms</td></tr>
+</tbody></table>
+<p class="cap">Tableau 5. Taille et latence au 95<sup>e</sup> centile sur un cœur de processeur. Les deux modèles respectent les contraintes de 15 M de paramètres et de 100 ms.</p>
+
+<h2>6. Suite des travaux</h2>
+<table>
+<thead><tr><th style="width:8%">Lot</th><th>Travaux</th><th style="width:30%">Période</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Entraînement de A et D en configuration par défaut, comparaison avec la baseline</td><td>{{plan.l1}}</td></tr>
+<tr><td>2</td><td>Étude des leviers sur D, transfert vers A et DistilRoBERTa</td><td>{{plan.l2}}</td></tr>
+<tr><td>3</td><td>Évaluation finale, calibration, audit de biais, robustesse, explicabilité</td><td>{{plan.l3}}</td></tr>
+<tr><td>4</td><td>API, interface de modération, rapport final</td><td>{{plan.l4}}</td></tr>
+</tbody></table>
+<p class="cap">Tableau 6. Planning des travaux restants. Fin estimée : {{derived.end_date}}.</p>
+<p><span class="k">Risque principal.</span> Le temps de calcul. Les entraînements se feront sur GPU, avec Colab ou Kaggle, et la recherche d'hyperparamètres sur un sous-ensemble de {{derived.n_search:,d}} exemples.</p>
+
+</body>
+</html>

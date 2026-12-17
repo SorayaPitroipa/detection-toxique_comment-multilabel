@@ -1,0 +1,80 @@
+{
+  "hatexplain": {
+    "n_posts": 20148,
+    "by_source": {
+      "twitter": 9027,
+      "gab": 11093,
+      "3": 2,
+      "2": 8,
+      "6": 9,
+      "4": 7,
+      "1": 2
+    },
+    "annotators_per_post": {
+      "3": 20148
+    },
+    "majority_label": {
+      "normal": {
+        "n": 7814,
+        "pct": 38.78
+      },
+      "hatespeech": {
+        "n": 5935,
+        "pct": 29.46
+      },
+      "offensive": {
+        "n": 5480,
+        "pct": 27.2
+      },
+      "undecided": {
+        "n": 919,
+        "pct": 4.56
+      }
+    },
+    "decided_only": {
+      "normal": {
+        "n": 7814,
+        "pct": 40.64
+      },
+      "hatespeech": {
+        "n": 5935,
+        "pct": 30.86
+      },
+      "offensive": {
+        "n": 5480,
+        "pct": 28.5
+      }
+    }
+  },
+  "davidson": {
+    "n_tweets": 24783,
+    "class": {
+      "offensive_language": {
+        "n": 19190,
+        "pct": 77.43
+      },
+      "neither": {
+        "n": 4163,
+        "pct": 16.8
+      },
+      "hate_speech": {
+        "n": 1430,
+        "pct": 5.77
+      }
+    }
+  },
+  "youtube_spam": {
+    "n_comments": 1956,
+    "n_videos": 5,
+    "spam": {
+      "spam": {
+        "n": 1005,
+        "pct": 51.38
+      },
+      "ham": {
+        "n": 951,
+        "pct": 48.62
+      }
+    }
+  }
+}

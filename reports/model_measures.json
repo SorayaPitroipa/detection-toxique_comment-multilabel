@@ -1,0 +1,40 @@
+{
+  "setup": "Nombre de paramètres et latence d'inférence CPU des architectures A et D.\n\nLatence : 1 thread CPU, lot de 1, poids aléatoires (la latence ne dépend pas des\nvaleurs des poids), longueurs fixes de 64 et 256 positions (sous-mots pour A, mots\npour D, 16 caractères par mot pour D). 20 passes de chauffe puis 300 passes mesurées.",
+  "cpu": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+  "torch": "2.16.0+cpu",
+  "on_mains_power": true,
+  "A_BiGRUAtt": {
+    "params": {
+      "total": 7049350,
+      "word_embedding": 6400000,
+      "excluding_word_embedding": 649350
+    },
+    "latency": {
+      "len_64": {
+        "p50_ms": 11.28,
+        "p95_ms": 14.06
+      },
+      "len_256": {
+        "p50_ms": 43.1,
+        "p95_ms": 50.57
+      }
+    }
+  },
+  "D_Hybrid": {
+    "params": {
+      "total": 7317214,
+      "word_embedding": 6400000,
+      "excluding_word_embedding": 917214
+    },
+    "latency": {
+      "len_64": {
+        "p50_ms": 16.3,
+        "p95_ms": 19.95
+      },
+      "len_256": {
+        "p50_ms": 58.06,
+        "p95_ms": 73.56
+      }
+    }
+  }
+}

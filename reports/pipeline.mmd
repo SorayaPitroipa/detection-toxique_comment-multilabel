@@ -1,0 +1,10 @@
+flowchart LR
+    A["1. Ingestion<br/>téléchargement, SHA-256"] --> B["2. Exploration<br/>prévalences, corrélations, biais"]
+    B --> C["3. Prétraitement<br/>NFKC, dédoublonnage MinHash, 10 plis"]
+    C --> D["4. Représentation<br/>TF-IDF ; BPE et caractères appris"]
+    D --> E["5. Modélisation<br/>baseline, A, B, D ; étude des leviers"]
+    E --> F["6. Évaluation<br/>PR-AUC, seuils, calibration, IC bootstrap"]
+    F -. "réglage sur la validation uniquement" .-> E
+    F --> G["7. Explicabilité<br/>SHAP, gradients intégrés, attention"]
+    G --> H["8. Tests avancés<br/>perturbations, biais BPSN, hors domaine"]
+    H --> I["9. Données brutes<br/>embeddings, clustering, pseudo-étiquettes"]

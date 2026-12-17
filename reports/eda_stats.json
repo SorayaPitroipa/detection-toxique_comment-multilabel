@@ -1,0 +1,227 @@
+{
+  "files_sha256": {
+    "test.csv": "c2513ce4abb98c4d1d216e3ca0d4377d57589a0989aa8c06a840509a16c786e8",
+    "test_labels.csv": "2a56dcbeba5c05f965a636f56cb5ae972bad60c3b952c239b49be18d7ab70f49",
+    "train.csv": "bd4084611bd27c939ba98e5e63bc3e5a2c1a4e99477dcba46c829e4c986c429d"
+  },
+  "train": {
+    "n": 159571,
+    "prevalence_pct": {
+      "toxic": 9.584,
+      "severe_toxic": 1.0,
+      "obscene": 5.295,
+      "threat": 0.3,
+      "insult": 4.936,
+      "identity_hate": 0.88
+    },
+    "any_label_pct": 10.168,
+    "two_or_more_labels_pct": 6.182,
+    "pct_toxic_among_specific_label": 91.183,
+    "violations_severe_without_toxic": 0,
+    "violations_any_specific_without_toxic": 931,
+    "label_correlation": {
+      "toxic": {
+        "toxic": 1.0,
+        "severe_toxic": 0.309,
+        "obscene": 0.677,
+        "threat": 0.157,
+        "insult": 0.648,
+        "identity_hate": 0.266
+      },
+      "severe_toxic": {
+        "toxic": 0.309,
+        "severe_toxic": 1.0,
+        "obscene": 0.403,
+        "threat": 0.124,
+        "insult": 0.376,
+        "identity_hate": 0.202
+      },
+      "obscene": {
+        "toxic": 0.677,
+        "severe_toxic": 0.403,
+        "obscene": 1.0,
+        "threat": 0.141,
+        "insult": 0.741,
+        "identity_hate": 0.287
+      },
+      "threat": {
+        "toxic": 0.157,
+        "severe_toxic": 0.124,
+        "obscene": 0.141,
+        "threat": 1.0,
+        "insult": 0.15,
+        "identity_hate": 0.115
+      },
+      "insult": {
+        "toxic": 0.648,
+        "severe_toxic": 0.376,
+        "obscene": 0.741,
+        "threat": 0.15,
+        "insult": 1.0,
+        "identity_hate": 0.338
+      },
+      "identity_hate": {
+        "toxic": 0.266,
+        "severe_toxic": 0.202,
+        "obscene": 0.287,
+        "threat": 0.115,
+        "insult": 0.338,
+        "identity_hate": 1.0
+      }
+    }
+  },
+  "test": {
+    "n": 63978,
+    "prevalence_pct": {
+      "toxic": 9.519,
+      "severe_toxic": 0.574,
+      "obscene": 5.769,
+      "threat": 0.33,
+      "insult": 5.357,
+      "identity_hate": 1.113
+    },
+    "any_label_pct": 9.758,
+    "two_or_more_labels_pct": 6.879,
+    "pct_toxic_among_specific_label": 96.625,
+    "violations_severe_without_toxic": 0,
+    "violations_any_specific_without_toxic": 153,
+    "label_correlation": {
+      "toxic": {
+        "toxic": 1.0,
+        "severe_toxic": 0.234,
+        "obscene": 0.748,
+        "threat": 0.172,
+        "insult": 0.713,
+        "identity_hate": 0.317
+      },
+      "severe_toxic": {
+        "toxic": 0.234,
+        "severe_toxic": 1.0,
+        "obscene": 0.303,
+        "threat": 0.162,
+        "insult": 0.285,
+        "identity_hate": 0.258
+      },
+      "obscene": {
+        "toxic": 0.748,
+        "severe_toxic": 0.303,
+        "obscene": 1.0,
+        "threat": 0.147,
+        "insult": 0.754,
+        "identity_hate": 0.318
+      },
+      "threat": {
+        "toxic": 0.172,
+        "severe_toxic": 0.162,
+        "obscene": 0.147,
+        "threat": 1.0,
+        "insult": 0.153,
+        "identity_hate": 0.116
+      },
+      "insult": {
+        "toxic": 0.713,
+        "severe_toxic": 0.285,
+        "obscene": 0.754,
+        "threat": 0.153,
+        "insult": 1.0,
+        "identity_hate": 0.373
+      },
+      "identity_hate": {
+        "toxic": 0.317,
+        "severe_toxic": 0.258,
+        "obscene": 0.318,
+        "threat": 0.116,
+        "insult": 0.373,
+        "identity_hate": 1.0
+      }
+    },
+    "n_rows_test_csv": 153164,
+    "n_excluded_label_minus1": 89186
+  },
+  "length_train": {
+    "words_median": 36.0,
+    "words_p95": 230.0,
+    "chars_median": 205.0,
+    "chars_max": 5000,
+    "empty_or_whitespace": 0
+  },
+  "missing_comment_text": {
+    "train": 0,
+    "test": 0
+  },
+  "shouting": {
+    "definition": ">= 10 lettres et >= 50 % de majuscules parmi les lettres",
+    "pct_among_toxic": 10.632,
+    "pct_among_non_toxic": 0.739
+  },
+  "identity_terms_train": {
+    "definition": "commentaires du train contenant le terme (mot entier, minuscules) ; part avec toxic = 1",
+    "global_toxic_pct": 9.58,
+    "terms": {
+      "gay": {
+        "n": 867,
+        "pct_toxic": 57.55
+      },
+      "lesbian": {
+        "n": 64,
+        "pct_toxic": 35.94
+      },
+      "mexican": {
+        "n": 116,
+        "pct_toxic": 21.55
+      },
+      "jew": {
+        "n": 317,
+        "pct_toxic": 31.23
+      },
+      "jewish": {
+        "n": 752,
+        "pct_toxic": 9.18
+      },
+      "muslim": {
+        "n": 501,
+        "pct_toxic": 10.98
+      },
+      "islam": {
+        "n": 431,
+        "pct_toxic": 7.89
+      },
+      "christian": {
+        "n": 797,
+        "pct_toxic": 6.52
+      },
+      "black": {
+        "n": 1108,
+        "pct_toxic": 13.27
+      },
+      "white": {
+        "n": 1201,
+        "pct_toxic": 12.66
+      },
+      "asian": {
+        "n": 255,
+        "pct_toxic": 10.98
+      },
+      "immigrant": {
+        "n": 49,
+        "pct_toxic": 12.24
+      },
+      "woman": {
+        "n": 488,
+        "pct_toxic": 13.32
+      },
+      "women": {
+        "n": 725,
+        "pct_toxic": 11.17
+      }
+    }
+  },
+  "exact_duplicates": {
+    "definition": "comment_text identique après strip()",
+    "train_rows_in_dup_groups": 0,
+    "train_dup_groups": 0,
+    "train_rows_removable_keep_first": 0,
+    "dup_groups_with_contradictory_labels": 0,
+    "train_rows_also_in_labeled_test": 0
+  }
+}

@@ -1,0 +1,56 @@
+# Détection multi-label de la toxicité dans des commentaires courts
+
+Projet ML/DL avancé, sujet 6 : modération automatique de contenu toxique.
+Étude de l'effet des hyperparamètres et des leviers d'entraînement (régularisation,
+optimisation, déséquilibre) sur la détection multi-label de la toxicité.
+
+## Documents
+
+- **Rapport d'avancement** (avec la note de cadrage en annexe) : [`reports/rapport_avancement.pdf`](reports/rapport_avancement.pdf)
+- Note de cadrage seule : [`reports/note_cadrage.pdf`](reports/note_cadrage.pdf)
+
+Les deux sont générés par `src/build_note.py` à partir des résultats (`reports/*.json`) :
+aucun chiffre n'est saisi à la main.
+
+## Structure
+
+```
+data/raw/            données brutes et MANIFEST.sha256
+data/processed/      données nettoyées et plis
+notebooks/           explorations
+src/                 scripts reproductibles
+reports/             statistiques (JSON), figures, bibliographie, note de cadrage
+```
+
+## Reproduire
+
+1. Les données brutes et traitées sont incluses dans `data/` (sources et licences : `data/README.md`).
+2. Vérifier les empreintes depuis `data/raw/` : `sha256sum -c MANIFEST.sha256`.
+3. Environnement (Python 3.11) :
+   ```
+   python -m venv .venv
+   .venv/Scripts/python -m pip install -r requirements.txt
+   ```
+4. Exécuter dans l'ordre :
+   ```
+   .venv/Scripts/python src/eda_jigsaw.py         # exploration -> reports/eda_stats.json, figures
+   .venv/Scripts/python src/preprocess_split.py   # dédoublonnage + 10 plis -> reports/preprocess_stats.json
+   .venv/Scripts/python src/baseline_tfidf.py     # baselines 0 et 1 -> reports/baseline_results.json
+   .venv/Scripts/python src/other_corpora_stats.py  # HateXplain, Davidson, YouTube Spam
+   .venv/Scripts/python src/measure_models.py     # paramètres et latence CPU de A et D (sur secteur)
+   .venv/Scripts/python src/build_note.py         # documents PDF (Microsoft Edge requis pour l'export)
+   ```
+
+Toutes les règles (normalisation, seuils, graines) sont écrites en tête de chaque script
+et recopiées dans les fichiers JSON produits.
+
+## Résultats disponibles
+
+| Fichier | Contenu |
+|---|---|
+| `reports/eda_stats.json` | prévalences, corrélations, longueurs, majuscules, termes d'identité |
+| `reports/preprocess_stats.json` | dédoublonnage (exact + MinHash), fuites train/test, plis |
+| `reports/baseline_results.json` | baseline TF-IDF + régression logistique (validation croisée et test) |
+| `reports/other_corpora_stats.json` | tailles et répartitions de HateXplain, Davidson et al., YouTube Spam |
+| `reports/model_measures.json` | paramètres et latence CPU des architectures A et D |
+| `reports/references.bib` | bibliographie vérifiée |

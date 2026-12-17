@@ -1,0 +1,132 @@
+{
+  "rules": "Normalisation, dédoublonnage (exact + MinHash) et découpage en 10 plis.\n\nRègles (fixées avant exécution) :\n  - Clé N2 : NFKC, minuscules, ponctuation -> espace, espaces fusionnés.\n  - Doublons exacts : même clé N2.\n  - Quasi-doublons : MinHash (128 permutations) sur 3-grammes de mots de la clé N2,\n    LSH seuil 0,9, puis vérification Jaccard estimée >= 0,9. Regroupement glouton :\n    chaque texte est comparé aux représentants déjà retenus (pas de chaînage).\n  - Groupe dont les labels divergent : groupe entier retiré (labels ambigus).\n  - Fuite : groupe du train dont un membre est doublon (exact ou approché) d'un\n    commentaire du test noté -> groupe retiré.\n  - Texte d'entrée des modèles : NFKC, URL -> <URL>, adresses IPv4 -> <IP>, casse conservée.\n  - Plis : MultilabelStratifiedKFold(n_splits=10, shuffle=True, random_state=42).",
+  "n_train_raw": 159571,
+  "n_exact_groups_size_gt1": 545,
+  "n_rows_in_exact_groups_size_gt1": 1344,
+  "n_clusters_size_gt1_after_minhash": 1472,
+  "n_rows_in_clusters_size_gt1": 4756,
+  "n_contradictory_clusters": 184,
+  "rows_removed_contradictory": 440,
+  "positives_removed_contradictory": {
+    "toxic": 310,
+    "severe_toxic": 50,
+    "obscene": 177,
+    "threat": 23,
+    "insult": 162,
+    "identity_hate": 35
+  },
+  "n_leak_clusters_exact": 244,
+  "n_leak_clusters_near_only": 571,
+  "rows_removed_leak": 2563,
+  "rows_removed_redundant_copies": 1268,
+  "n_train_final": 155300,
+  "n_test": 63978,
+  "test_duplicate_keys_within_test": 345,
+  "prevalence_train_final_pct": {
+    "toxic": 9.583,
+    "severe_toxic": 0.984,
+    "obscene": 5.284,
+    "threat": 0.288,
+    "insult": 4.93,
+    "identity_hate": 0.874
+  },
+  "seconds_minhash_train": 125.1,
+  "folds": {
+    "sizes": [
+      15530,
+      15530,
+      15530,
+      15530,
+      15530,
+      15530,
+      15530,
+      15530,
+      15530,
+      15530
+    ],
+    "max_abs_prevalence_deviation_pct_points": 0.0052,
+    "max_abs_deviation_per_label_pct_points": {
+      "toxic": 0.0045,
+      "severe_toxic": 0.0052,
+      "obscene": 0.0039,
+      "threat": 0.0045,
+      "insult": 0.0039,
+      "identity_hate": 0.0052
+    },
+    "positives_per_fold": {
+      "toxic": [
+        1488,
+        1488,
+        1489,
+        1488,
+        1488,
+        1489,
+        1489,
+        1488,
+        1488,
+        1488
+      ],
+      "severe_toxic": [
+        153,
+        152,
+        153,
+        153,
+        153,
+        153,
+        152,
+        153,
+        153,
+        153
+      ],
+      "obscene": [
+        820,
+        820,
+        821,
+        820,
+        821,
+        821,
+        821,
+        820,
+        821,
+        821
+      ],
+      "threat": [
+        45,
+        44,
+        45,
+        45,
+        44,
+        45,
+        45,
+        45,
+        44,
+        45
+      ],
+      "insult": [
+        765,
+        765,
+        766,
+        766,
+        765,
+        766,
+        766,
+        765,
+        766,
+        766
+      ],
+      "identity_hate": [
+        135,
+        136,
+        136,
+        136,
+        136,
+        135,
+        136,
+        136,
+        136,
+        136
+      ]
+    }
+  },
+  "seconds_total": 204.3
+}

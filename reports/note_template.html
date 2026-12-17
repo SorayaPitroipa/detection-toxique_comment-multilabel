@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Étude de cadrage : détection multi-label de la toxicité</title>
+<style>
+  @page { size: A4; margin: 12mm 14mm 12mm 14mm; }
+  body { font-family: "Cambria", "Georgia", serif; font-size: 9.4pt; line-height: 1.28; color: #111; }
+  h1 { font-size: 16pt; margin: 0 0 2pt 0; }
+  .subtitle { font-style: italic; color: #444; margin: 0 0 4pt 0; }
+  .meta { font-size: 8.6pt; color: #444; margin-bottom: 6pt; border-bottom: 1px solid #999; padding-bottom: 4pt; }
+  h2 { font-size: 12.5pt; margin: 9pt 0 3pt 0; border-bottom: 1px solid #bbb; }
+  h3 { font-size: 10.4pt; margin: 6pt 0 2pt 0; }
+  h2, h3 { break-after: avoid; page-break-after: avoid; }
+  p { margin: 2pt 0 4pt 0; text-align: justify; }
+  table { border-collapse: collapse; width: 100%; margin: 3pt 0 2pt 0; font-size: 8.1pt; page-break-inside: avoid; }
+  th, td { border-top: 1px solid #ccc; padding: 2pt 4pt; vertical-align: top; text-align: left; }
+  thead th { border-top: 1.5px solid #111; border-bottom: 1px solid #111; background: #f3f3f3; }
+  tbody tr:last-child td { border-bottom: 1.5px solid #111; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .cap { font-size: 8pt; color: #444; text-align: center; margin: 1pt 0 6pt 0; break-before: avoid; page-break-before: avoid; }
+  .figs { display: flex; gap: 6pt; page-break-inside: avoid; }
+  .figs img { width: 50%; }
+  .pipe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5pt 14pt; margin: 4pt 0; page-break-inside: avoid; }
+  .pipe div { border: 1px solid #555; padding: 3pt 5pt; font-size: 8.2pt; }
+  .pipe b { display: block; font-size: 8.8pt; }
+  .pipe .loop { background: #eee; }
+  .note { font-size: 8.3pt; color: #333; }
+  ol.refs { font-size: 7.9pt; padding-left: 16pt; margin: 2pt 0; }
+  ol.refs li { margin-bottom: 1pt; }
+  .k { font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>Étude de cadrage</h1>
+<p class="subtitle">Détection multi-label de la toxicité dans des commentaires courts : effet des hyperparamètres et des leviers d'entraînement</p>
+<div class="meta">Sujet 6, modération automatique de contenu toxique. Soraya Pitroipa.</div>
+
+<h2>1. Étude du problème</h2>
+<h3>1.1 Formalisation</h3>
+<p>Chaque exemple est un commentaire <i>x</i> de longueur variable (médiane {{eda.length_train.words_median:.0f}} mots, 95<sup>e</sup> centile {{eda.length_train.words_p95:.0f}} mots, maximum {{eda.length_train.chars_max:,d}} caractères). On prédit <i>K</i> = 6 indicateurs non exclusifs : toxic, severe_toxic, obscene, threat, insult, identity_hate. Sur le train Jigsaw ({{eda.train.n:,d}} commentaires), {{eda.train.any_label_pct:.2f}} % portent au moins un label et {{eda.train.two_or_more_labels_pct:.2f}} % au moins deux ; {{eda.train.pct_toxic_among_specific_label:.1f}} % des commentaires porteurs d'un label spécifique portent aussi toxic. La relation severe_toxic ⇒ toxic n'est jamais violée ({{eda.train.violations_severe_without_toxic:d}} cas), mais {{eda.train.violations_any_specific_without_toxic:d}} commentaires portent un autre label spécifique sans toxic : ce n'est donc pas une hiérarchie stricte. Les labels sont corrélés (corrélation obscene–insult : {{eda.train.label_correlation.obscene.insult:.2f}}). Le problème est une <span class="k">classification multi-label à labels corrélés</span>, et non une classification multi-classe. Une septième sortie, spam, est apprise sur un corpus distinct (YouTube Spam) avec une perte masquée. Jigsaw ne fournit pas le message parent : le contexte conversationnel n'est pas modélisé dans cette phase (§ 4.1).</p>
+<table>
+<thead><tr><th style="width:17%">Élément</th><th>Définition retenue</th></tr></thead>
+<tbody>
+<tr><td>Type</td><td>Classification multi-label supervisée, fortement déséquilibrée (prévalence de {{eda.train.prevalence_pct.threat:.2f}} % pour threat à {{eda.train.prevalence_pct.toxic:.2f}} % pour toxic)</td></tr>
+<tr><td>Entrée</td><td>Texte brut normalisé : Unicode NFKC, URL → &lt;URL&gt;, adresses IPv4 → &lt;IP&gt;, casse conservée</td></tr>
+<tr><td>Sortie</td><td>Vecteur de probabilités calibrées <i>p</i> ∈ [0, 1]<sup>K</sup> ; décision <i>ŷ<sub>k</sub></i> = 1[<i>p<sub>k</sub></i> ≥ <i>t<sub>k</sub></i>] avec un seuil <i>t<sub>k</sub></i> par classe</td></tr>
+<tr><td>Apprentissage</td><td>Supervisé ; le pseudo-étiquetage de données brutes est une extension prévue (§ 2.5)</td></tr>
+</tbody></table>
+<p class="cap">Tableau 1. Formalisation de la tâche.</p>
+
+<h3>1.2 Métriques</h3>
+<p>Les deux erreurs n'ont pas le même coût. Un faux négatif laisse en ligne un contenu haineux ; un faux positif supprime un propos légitime et doit être motivé auprès de l'utilisateur (règlement (UE) 2022/2065, art. 17). Avec des probabilités calibrées, la règle de Bayes donne le seuil <i>t</i>* = <i>c</i><sub>FP</sub> / (<i>c</i><sub>FP</sub> + <i>c</i><sub>FN</sub>), soit environ 0,09 si une haine manquée coûte dix fois plus qu'un retrait injustifié. Nous en déduisons une politique à trois zones : retrait automatique au-delà d'un seuil garantissant une précision d'au moins 0,90, revue humaine dans la zone intermédiaire, publication en deçà.</p>
+<p><span class="k">Pourquoi pas l'exactitude ?</span> Le prédicteur constant « sain » atteint {{base.baseline0_constant.test_subset_accuracy_all_zero:.2fP}} % d'exactitude sur le test sans détecter un seul commentaire toxique. <span class="k">Pourquoi la PR-AUC plutôt que la ROC-AUC ?</span> La ROC-AUC rapporte les faux positifs à l'immense masse des négatifs ; sur threat ({{eda.test.prevalence_pct.threat:.2f}} % de positifs au test), notre baseline obtient une ROC-AUC de {{base.test.per_label.threat.roc_auc:.3f}} mais une PR-AUC de seulement {{base.test.per_label.threat.pr_auc:.3f}}. La PR-AUC est centrée sur la classe positive et rend visible ce que la ROC-AUC masque.</p>
+<table>
+<thead><tr><th style="width:24%">Métrique</th><th style="width:16%">Rôle</th><th>Justification</th></tr></thead>
+<tbody>
+<tr><td>PR-AUC macro</td><td>Sélection des modèles</td><td>Indépendante du seuil, centrée sur la classe positive ; chaque label compte autant</td></tr>
+<tr><td>Rappel à précision 0,90</td><td>Opérationnelle</td><td>Correspond au seuil de retrait automatique</td></tr>
+<tr><td>F1 macro aux seuils <i>t<sub>k</sub></i></td><td>Décision</td><td>Résume le point de fonctionnement choisi sur la validation</td></tr>
+<tr><td>ROC-AUC moyenne</td><td>Comparaison</td><td>Métrique officielle de la compétition Jigsaw 2018 [1]</td></tr>
+<tr><td>ECE</td><td>Calibration</td><td>Condition d'application de la règle de décision par coût ; calibration par température [17]</td></tr>
+<tr><td>AUC par sous-groupe, BPSN, BNSP</td><td>Équité</td><td>Faux positifs sur les mentions d'identité [6]</td></tr>
+</tbody></table>
+<p class="cap">Tableau 2. Métriques retenues.</p>
+
+<h3>1.3 Contraintes</h3>
+<table>
+<thead><tr><th style="width:14%">Contrainte</th><th style="width:44%">Situation</th><th>Conséquence de conception</th></tr></thead>
+<tbody>
+<tr><td>Performance</td><td>Latence p95 ≤ 100 ms par commentaire sur un cœur CPU ; seuils par classe</td><td>Latence mesurée pour chaque architecture (§ 4.1) ; longueur maximale de séquence traitée comme hyperparamètre</td></tr>
+<tr><td>Ressources</td><td>Intel Core i5-10210U (4 cœurs, 8 threads), 15,8 Go de RAM, pas de GPU dédié ; GPU T4 ponctuel (Colab ou Kaggle)</td><td>Au plus 15 M de paramètres pour le modèle déployable ; recherche d'hyperparamètres sur un sous-ensemble stratifié</td></tr>
+<tr><td>Données</td><td>Labels issus de votes : {{pre.n_contradictory_clusters:d}} groupes de (quasi-)doublons du train portent des labels contradictoires ; Jigsaw sans contexte ni spam</td><td>Groupes contradictoires retirés ; label smoothing étudié ; perte masquée multi-corpus ; corpus dédié au spam</td></tr>
+<tr><td>Confidentialité</td><td>Commentaires = données personnelles (RGPD) ; opinions potentiellement sensibles</td><td>Pseudonymisation des URL et IP dès le prétraitement ; aucune donnée versionnée dans le dépôt ; collecte par API uniquement</td></tr>
+<tr><td>Déploiement</td><td>Filtrage en temps réel et réévaluation en lot</td><td>Même artefact pour les deux modes</td></tr>
+<tr><td>Éthique</td><td>Biais identitaires et dialectaux documentés [6, 9] ; obligation de motiver les décisions (DSA, art. 17)</td><td>Audit de biais avant toute conclusion ; explication locale de chaque décision</td></tr>
+</tbody></table>
+<p class="cap">Tableau 3. Contraintes et conséquences de conception.</p>
+
+<h3>1.4 Critères de succès</h3>
+<table>
+<thead><tr><th style="width:15%">Niveau</th><th>Critère (test officiel Jigsaw, {{eda.test.n:,d}} commentaires, évalué une seule fois)</th></tr></thead>
+<tbody>
+<tr><td>Minimum viable</td><td>Le modèle D avec sa configuration par défaut dépasse la baseline TF-IDF + régression logistique (PR-AUC macro {{base.test.pr_auc_macro:.3f}}) ; écart significatif au bootstrap apparié (α = 0,05)</td></tr>
+<tr><td>Cible</td><td>Le réglage des leviers améliore significativement D (D réglé contre D par défaut, 3 graines, bootstrap apparié, correction de Holm), et le gain est attribué levier par levier par ablation ; ECE ≤ 0,02 après calibration</td></tr>
+<tr><td>Ambition</td><td>D réglé atteint au moins 95 % de la PR-AUC macro de DistilRoBERTa fine-tuné, avec une latence p95 ≤ 100 ms sur un cœur CPU</td></tr>
+</tbody></table>
+<p class="cap">Tableau 4. Critères de succès.</p>
+
+<h2>2. Ressources</h2>
+<h3>2.1 Corpus</h3>
+<table>
+<thead><tr><th style="width:13%">Corpus</th><th style="width:13%">Source</th><th class="n" style="width:15%">Taille</th><th style="width:14%">Classes</th><th style="width:15%">Déséquilibre</th><th style="width:15%">Licence</th><th>Usage</th></tr></thead>
+<tbody>
+<tr><td>Jigsaw Toxic Comment 2018 [1]</td><td>Kaggle, pages de discussion Wikipedia</td><td class="n">{{eda.train.n:,d}} train<br>{{eda.test.n:,d}} test noté</td><td>6 labels binaires</td><td>{{eda.train.prevalence_pct.threat:.2f}} % (threat) à {{eda.train.prevalence_pct.toxic:.2f}} % (toxic)</td><td>Règles de la compétition ; données non redistribuées</td><td>Principal</td></tr>
+<tr><td>HateXplain [2]</td><td>GitHub ; Twitter et Gab</td><td class="n">{{oth.hatexplain.n_posts:,d}} posts<br>({{oth.hatexplain.majority_label.undecided.n:d}} sans majorité)</td><td>haine, offensant, normal ; cible ; rationales</td><td>{{oth.hatexplain.decided_only.hatespeech.pct:.1f}} / {{oth.hatexplain.decided_only.offensive.pct:.1f}} / {{oth.hatexplain.decided_only.normal.pct:.1f}} %</td><td>MIT (dépôt) ou CC BY 4.0 (fiche HF) : à clarifier</td><td>Hors domaine, explicabilité</td></tr>
+<tr><td>Davidson et al. [3]</td><td>GitHub ; Twitter</td><td class="n">{{oth.davidson.n_tweets:,d}} tweets</td><td>haine, offensant, aucun</td><td>{{oth.davidson.class.hate_speech.pct:.2f}} % de haine</td><td>MIT</td><td>Hors domaine, biais dialectal [9]</td></tr>
+<tr><td>YouTube Spam [4]</td><td>UCI</td><td class="n">{{oth.youtube_spam.n_comments:,d}} commentaires, {{oth.youtube_spam.n_videos:d}} vidéos</td><td>spam, légitime</td><td>{{oth.youtube_spam.spam.spam.pct:.1f}} % de spam</td><td>CC BY 4.0</td><td>Tête spam</td></tr>
+<tr><td>Civil Comments [6]</td><td>Jigsaw / Google</td><td class="n">≈ 2 M, dont 450 000 annotés pour l'identité</td><td>toxicité continue, identités</td><td>non téléchargé</td><td>à vérifier</td><td>Audit de biais</td></tr>
+</tbody></table>
+<p class="cap">Tableau 5. Corpus. Les quatre premiers sont téléchargés, mesurés et versionnés par empreinte SHA-256.</p>
+
+<h3>2.2 Analyse critique</h3>
+<p><span class="k">Représentativité.</span> Jigsaw provient de pages de discussion Wikipedia : registre plus long et plus formel que sur un réseau social, sans fil conversationnel. HateXplain et Davidson (Twitter, Gab) servent à mesurer le transfert vers des messages plus courts ; leurs schémas d'annotation (haine / offensant) ne correspondent pas aux six labels de Jigsaw et ne seront utilisés qu'en évaluation hors domaine, sur une correspondance explicite (offensant ou haine → toxic).
+<span class="k">Fuites.</span> Avec une normalisation N2 (NFKC, minuscules, ponctuation supprimée), {{pre.n_exact_groups_size_gt1:d}} groupes de doublons exacts couvrent {{pre.n_rows_in_exact_groups_size_gt1:,d}} lignes ; avec MinHash (Jaccard ≥ 0,9), {{pre.n_clusters_size_gt1_after_minhash:,d}} groupes couvrent {{pre.n_rows_in_clusters_size_gt1:,d}} lignes. Ce sont surtout des messages-types de Wikipedia (avertissements, invitations, notices de droits d'image), vérifiés à la main. {{pre.rows_removed_leak:,d}} lignes du train étaient des doublons exacts ({{pre.n_leak_clusters_exact:d}} groupes) ou approchés ({{pre.n_leak_clusters_near_only:d}} groupes) d'un commentaire du test et ont été retirées. Il reste {{pre.n_train_final:,d}} exemples.
+<span class="k">Décalage.</span> La prévalence de severe_toxic passe de {{eda.train.prevalence_pct.severe_toxic:.2f}} % (train) à {{eda.test.prevalence_pct.severe_toxic:.2f}} % (test) : les seuils appris en validation devront être contrôlés.
+<span class="k">Biais.</span> Certaines mentions d'identité sont fortement associées à toxic dans les labels (figure 1, à droite : {{eda.identity_terms_train.terms.gay.pct_toxic:.0f}} % pour « gay » contre {{eda.identity_terms_train.global_toxic_pct:.2f}} % en moyenne), d'autres non (« christian » : {{eda.identity_terms_train.terms.christian.pct_toxic:.0f}} %) ; un modèle apprendra ces corrélations.
+<span class="k">Qualité.</span> Les labels sont des votes majoritaires ; {{pre.n_contradictory_clusters:d}} groupes de (quasi-)doublons portaient des labels contradictoires et ont été retirés en entier ({{pre.rows_removed_contradictory:d}} lignes, dont {{pre.positives_removed_contradictory.threat:d}} positifs threat).</p>
+<div class="figs"><img src="figures/fig1a_prevalences.png" alt="Prévalences"><img src="figures/fig1b_identity.png" alt="Termes d'identité"></div>
+<p class="cap">Figure 1. À gauche, prévalence des labels dans le train brut et le test noté. À droite, part de commentaires toxiques parmi ceux du train qui mentionnent un terme d'identité (mot entier, termes avec au moins 50 occurrences).</p>
+
+<h3>2.3 Modèles pré-entraînés</h3>
+<p>Nous retenons <span class="k">DistilRoBERTa-base</span> [11, 12, 13] comme référence pré-entraînée : 6 couches, 82 M de paramètres, pré-entraîné sur OpenWebTextCorpus, licence Apache 2.0. Il dépasse la limite de 15 M de paramètres : c'est une <i>borne de performance</i>, pas un candidat au déploiement. Nous excluons tout modèle déjà affiné sur Jigsaw ou sur un corpus de toxicité dérivé de Wikipedia, qui pourrait avoir vu le test.</p>
+
+<h3>2.4 Outils</h3>
+<table>
+<thead><tr><th style="width:24%">Besoin</th><th>Outil (version installée ou prévue)</th></tr></thead>
+<tbody>
+<tr><td>Données et versionnement</td><td>pandas {{env.pandas}}, pyarrow {{env.pyarrow}} ; manifeste SHA-256 ; Git (données exclues du dépôt)</td></tr>
+<tr><td>Dédoublonnage et plis</td><td>datasketch {{env.datasketch}} (MinHash LSH), iterative-stratification {{env.iterative-stratification}} [10]</td></tr>
+<tr><td>Modélisation</td><td>scikit-learn {{env.scikit-learn}} (baseline), PyTorch {{env.torch}} (A, D) ; prévu : transformers (DistilRoBERTa), tokenizers (BPE appris sur nos données)</td></tr>
+<tr><td>Hyperparamètres</td><td>Prévu : Optuna [16] (TPE, élagage médian), fANOVA [15]</td></tr>
+<tr><td>Explicabilité</td><td>Prévu : SHAP (baseline linéaire), gradients intégrés (Captum), LIME, poids d'attention ; rationales de HateXplain comme vérité terrain</td></tr>
+<tr><td>Reproductibilité</td><td>Scripts versionnés, graines fixées, dépendances figées</td></tr>
+</tbody></table>
+<p class="cap">Tableau 6. Outils.</p>
+
+<h3>2.5 Données brutes complémentaires</h3>
+<p>Des commentaires non étiquetés peuvent être collectés par les API officielles de Reddit et de Mastodon ; les fils de réponses fournissent le contexte absent de Jigsaw. Toute collecte est pseudonymisée à l'ingestion et précédée d'une analyse d'impact (RGPD). Pour les exploiter, nous comparerons deux représentations : l'encodeur de DistilRoBERTa (moyenne des états cachés) et la représentation interne de D (vecteur <i>z</i> avant la tête). Usages prévus : mesure du décalage de domaine, détection de campagnes de spam par quasi-doublons (même pipeline MinHash), pseudo-étiquetage à haute confiance.</p>
+
+<h2>3. Pipeline</h2>
+<div class="pipe">
+  <div><b>1. Ingestion</b>téléchargement, empreintes SHA-256</div>
+  <div><b>2. Exploration</b>prévalences, corrélations, longueurs, biais</div>
+  <div><b>3. Prétraitement</b>normalisation, dédoublonnage, 10 plis</div>
+  <div><b>4. Représentation</b>TF-IDF (baseline) ; BPE et caractères appris</div>
+  <div class="loop"><b>5. Modélisation</b>baseline, A, B, D ; étude des leviers ⇄</div>
+  <div class="loop"><b>6. Évaluation</b>PR-AUC, seuils, calibration, IC bootstrap</div>
+  <div><b>7. Explicabilité</b>SHAP, gradients intégrés, attention</div>
+  <div><b>8. Tests avancés</b>perturbations, biais (BPSN), hors domaine</div>
+  <div><b>9. Données brutes</b>embeddings, clustering, pseudo-étiquettes</div>
+</div>
+<p class="cap">Figure 2. Pipeline. Les étapes 5 et 6 forment une boucle de réglage sur la validation uniquement ; le test est évalué une seule fois.</p>
+<table>
+<thead><tr><th style="width:16%">Point de vigilance</th><th>Décision</th></tr></thead>
+<tbody>
+<tr><td>Découpage</td><td>Test officiel conservé tel quel. Train découpé en 10 plis de {{pre.folds.sizes.0:,d}} exemples par stratification itérative multi-label [10] (graine 42) ; écart maximal de prévalence entre un pli et l'ensemble : {{pre.folds.max_abs_prevalence_deviation_pct_points:.4f}} point. Pli 0 = validation ; plis regroupés par paires pour la validation croisée à 5 plis. Données collectées : découpage par fil de discussion.</td></tr>
+<tr><td>Fuites</td><td>Dédoublonnage et retrait des doublons du test avant tout découpage ; vectoriseur, tokenizer, calibration et seuils appris sur la seule partie d'entraînement ou de validation.</td></tr>
+<tr><td>Validation</td><td>Baseline : validation croisée à 5 plis. Réseaux : validation sur le pli 0, recherche d'hyperparamètres sur les plis 1 à 3 ({{derived.n_search:,d}} exemples), entraînement final sur les plis 1 à 9 avec 3 graines.</td></tr>
+<tr><td>Reproductibilité</td><td>Empreintes SHA-256 des données brutes, journal de chaque suppression, dépendances figées.</td></tr>
+</tbody></table>
+<p class="cap">Tableau 7. Points de vigilance du pipeline.</p>
+
+<h2>4. Architectures et étude des leviers</h2>
+<h3>4.1 Grille de comparaison</h3>
+<p>Les trois familles imposées par le sujet sont comparées, ainsi que notre proposition D. Les paramètres et latences de A et D sont mesurés sur un cœur de processeur, pour des textes de 64 et 256 mots.</p>
+<table>
+<thead><tr><th style="width:16%">Critère</th><th>A. BiGRU + attention<br>(LSTM + embeddings)</th><th>B. DistilRoBERTa<br>fine-tuné</th><th>C. Hiérarchique<br>(commentaire + contexte)</th><th>D. Hybride (proposé)</th></tr></thead>
+<tbody>
+<tr><td>Structure</td><td>Embedding 200 ; 2 GRU bidir. (128) ; pooling attention + max ; MLP</td><td>6 couches Transformer pré-entraînées ; tête linéaire</td><td>Encodeur du commentaire et du message parent ; fusion</td><td>A + CNN sur les caractères de chaque mot (largeurs 2 à 5) + highway [14] + indicateurs de casse</td></tr>
+<tr><td>Paramètres</td><td>{{mod.A_BiGRUAtt.params.total_m}} M ({{mod.A_BiGRUAtt.params.excl_m}} M hors embeddings)</td><td>82 M (fiche du modèle)</td><td>dépend des encodeurs</td><td>{{mod.D_Hybrid.params.total_m}} M ({{mod.D_Hybrid.params.excl_m}} M hors embeddings)</td></tr>
+<tr><td>Latence p95, 64 / 256 mots</td><td>{{mod.A_BiGRUAtt.latency.len_64.p95_ms:.0f}} / {{mod.A_BiGRUAtt.latency.len_256.p95_ms:.0f}} ms</td><td>à mesurer</td><td>non implémenté</td><td>{{mod.D_Hybrid.latency.len_64.p95_ms:.0f}} / {{mod.D_Hybrid.latency.len_256.p95_ms:.0f}} ms</td></tr>
+<tr><td>Mots hors vocabulaire</td><td>Partiel (sous-mots)</td><td>Partiel (sous-mots)</td><td>Selon l'encodeur</td><td>Oui (caractères)</td></tr>
+<tr><td>Déséquilibre</td><td colspan="4">Par la perte (pondération, focale), l'échantillonnage et les seuils par classe, pour toutes les architectures</td></tr>
+<tr><td>Explicabilité native</td><td>Poids d'attention (fidélité contestée [24])</td><td>Attention multi-têtes, peu lisible</td><td>Attention à deux niveaux [23]</td><td>Poids d'attention (fidélité contestée [24])</td></tr>
+<tr><td>Coût d'entraînement</td><td>Faible (CPU possible)</td><td>Élevé (GPU nécessaire)</td><td>Élevé</td><td>Moyen</td></tr>
+<tr><td>Besoin de données</td><td>Moyen</td><td>Faible (pré-entraîné)</td><td>Données annotées en contexte</td><td>Moyen</td></tr>
+<tr><td>Résultats publiés</td><td>GRU bidirectionnels + attention efficaces en classification de documents [23] ; CNN comme alternative [7]</td><td>Réduction de taille avec perte limitée [11]</td><td>Pas de gain mesuré du contexte sur Wikipedia [5]</td><td>CNN de caractères + highway [14]</td></tr>
+<tr><td>Risque de sur-apprentissage</td><td>Moyen</td><td>Faible à moyen (fine-tuning instable [18])</td><td>Élevé (peu de données)</td><td>Moyen</td></tr>
+</tbody></table>
+<p class="cap">Tableau 8. Comparaison des architectures. C n'est pas retenu : Jigsaw ne fournit pas le contexte, et sur des conversations Wikipedia annotées avec contexte, Pavlopoulos et al. [5] n'observent pas de gain des classifieurs ; un corpus annoté en contexte (CAD [8]) est une perspective.</p>
+
+<h3>4.2 Étude des leviers d'entraînement (cœur du projet)</h3>
+<p>La contribution est une étude contrôlée de l'effet des leviers listés par le sujet sur D, puis de leur transfert à A et à B. Chaque levier part d'une configuration par défaut, puis est exploré dans l'espace ci-dessous.</p>
+<table>
+<thead><tr><th style="width:16%">Levier</th><th style="width:20%">Défaut</th><th style="width:32%">Espace exploré</th><th>Motivation</th></tr></thead>
+<tbody>
+<tr><td>Optimiseur</td><td>AdamW, lr 10<sup>-3</sup></td><td>lr ∈ [3·10<sup>-4</sup>, 3·10<sup>-3</sup>] (log)</td><td>Weight decay découplé [19]</td></tr>
+<tr><td>Weight decay</td><td>0,01</td><td>[10<sup>-4</sup>, 10<sup>-1</sup>] (log), hors biais</td><td>Régularisation</td></tr>
+<tr><td>Warmup</td><td>5 %</td><td>{0 ; 2 ; 5 ; 10 %}</td><td>Stabilité du début d'entraînement</td></tr>
+<tr><td>Ordonnancement</td><td>cosinus</td><td>{constant ; linéaire ; cosinus}</td><td>Convergence</td></tr>
+<tr><td>Gradient clipping</td><td>norme 1,0</td><td>{aucun ; 0,5 ; 1 ; 5}</td><td>Explosions de gradient des GRU</td></tr>
+<tr><td>Dropout / spatial</td><td>0,3 / 0,2</td><td>[0,1 ; 0,5] / [0 ; 0,4]</td><td>Sur-apprentissage, classes rares</td></tr>
+<tr><td>Label smoothing</td><td>0</td><td>{0 ; 0,05 ; 0,1}</td><td>Labels bruités (votes) ; effet sur la calibration [20]</td></tr>
+<tr><td>Perte</td><td>BCE</td><td>{BCE ; BCE pondérée ; focale γ ∈ {0,5 ; 1 ; 2 ; 5}}</td><td>Déséquilibre [21]</td></tr>
+<tr><td>Poids des classes</td><td>aucun</td><td>{aucun ; √(N<sub>neg</sub>/N<sub>pos</sub>) ; linéaire}</td><td>Éviter des poids extrêmes sur threat</td></tr>
+<tr><td>Seuils</td><td>0,5 global</td><td>par classe, après calibration par température [17]</td><td>Threshold moving</td></tr>
+<tr><td>Lot / longueur max.</td><td>64 / 256</td><td>{64 ; 128} / {128 ; 256}</td><td>Bruit du gradient ; latence</td></tr>
+</tbody></table>
+<p class="cap">Tableau 9. Leviers et espace de recherche.</p>
+<p><span class="k">Protocole.</span> (1) Configuration par défaut, 3 graines. (2) Sensibilité un facteur à la fois autour du défaut, 3 graines, courbes par levier. (3) Recherche jointe avec Optuna [16] (TPE, élagage médian) sur les plis 1 à 3, sélection sur le pli 0, importance des hyperparamètres et interactions par fANOVA [15]. (4) Ablation depuis la meilleure configuration, un levier à la fois. Le test est évalué une seule fois : D par défaut contre D réglé, bootstrap apparié avec correction de Holm, résultats par classe. La variance entre graines est rapportée pour tous les modèles [18, 22]. Pour B, une grille réduite (lr, warmup, label smoothing) est exécutée sur GPU.</p>
+<table>
+<thead><tr><th style="width:5%"></th><th>Hypothèse (posée avant toute expérience)</th><th style="width:26%">Test</th></tr></thead>
+<tbody>
+<tr><td>H1</td><td>Le taux d'apprentissage et le traitement du déséquilibre expliquent l'essentiel de la variance de la PR-AUC macro</td><td>fANOVA sur les essais Optuna</td></tr>
+<tr><td>H2</td><td>Une fois les seuils ajustés par classe, la pondération des classes n'améliore plus le F1 ; son effet sur la PR-AUC est faible</td><td>Ablation croisée poids × seuils</td></tr>
+<tr><td>H3</td><td>Le label smoothing dégrade la calibration et la PR-AUC davantage sur threat et identity_hate que sur toxic</td><td>ECE et PR-AUC par classe</td></tr>
+<tr><td>H4</td><td>Warmup et clipping réduisent surtout la variance entre graines, plus qu'ils n'augmentent la moyenne</td><td>Écart-type sur 3 graines</td></tr>
+<tr><td>H5</td><td>Le classement des leviers par importance obtenu sur D se conserve sur A, et partiellement sur B</td><td>Corrélation de Spearman des importances</td></tr>
+<tr><td>H6</td><td>Tous les modèles ont une AUC BPSN inférieure à leur AUC globale sur les termes d'identité</td><td>Métriques de Borkan et al. [6]</td></tr>
+</tbody></table>
+<p class="cap">Tableau 10. Hypothèses à tester.</p>
+
+<h3>4.3 Justification du choix</h3>
+<p>Nous retenons <span class="k">D</span> comme modèle principal de l'étude. Il répond aux propriétés mesurées des données : textes courts mais bruités, signaux de surface discriminants (les majuscules « criées » apparaissent dans {{eda.shouting.pct_among_toxic:.1f}} % des commentaires toxiques contre {{eda.shouting.pct_among_non_toxic:.2f}} % des autres, soit {{derived.shout_ratio:.0f}} fois plus souvent), labels corrélés partagés par une même représentation. Il est compact ({{mod.D_Hybrid.params.total_m}} M de paramètres) et assez peu coûteux pour permettre des dizaines d'essais, condition d'une étude statistiquement solide des leviers. Les compromis assumés sont mesurés : D est plus lent que A ({{mod.D_Hybrid.latency.len_256.p95_ms:.0f}} contre {{mod.A_BiGRUAtt.latency.len_256.p95_ms:.0f}} ms à 256 mots), et on s'attend à ce qu'il soit moins performant que B, ce qu'il faudra quantifier. B n'est pas retenu comme modèle principal : 82 M de paramètres dépassent la contrainte, et le coût d'un fine-tuning limite le nombre d'essais. Ce choix reste une hypothèse : si A égale D, l'apport des caractères est réfuté, ce qui constituera un résultat en soi.</p>
+
+<h3>4.4 Baselines</h3>
+<p><span class="k">Baseline 0</span> : prédicteur constant « sain » (exactitude {{base.baseline0_constant.test_subset_accuracy_all_zero:.2fP}} %, PR-AUC égale à la prévalence, ROC-AUC 0,5). <span class="k">Baseline 1</span> : TF-IDF mots (1-2 grammes, 50 000 termes) et caractères (2-5 grammes, 50 000 termes), tf sous-linéaire ; régression logistique L2 un contre tous, <code>class_weight = balanced</code> ; C ∈ {0,5 ; 2 ; 8} choisi par label sur la PR-AUC hors pli ; vectoriseur ajusté dans chaque pli ; seuils par classe fixés sur les prédictions hors pli ; réentraînement complet ; test évalué une seule fois.</p>
+{{TABLE_BASELINE}}
+<p class="cap">Tableau 11. Résultats de la baseline 1. En validation croisée, C est choisi sur ces mêmes prédictions, ce qui rend l'estimation légèrement optimiste. IC à 95 % par bootstrap sur {{derived.n_boot:,d}} rééchantillonnages.</p>
+<p><span class="k">Lecture.</span> La PR-AUC macro chute de {{base.cv_oof.pr_auc_macro:.3f}} en validation croisée à {{base.test.pr_auc_macro:.3f}} au test (toxic : {{base.cv_oof.per_label.toxic.pr_auc:.3f}} contre {{base.test.per_label.toxic.pr_auc:.3f}}). L'optimisme du choix de C n'explique pas un tel écart : il est cohérent avec le décalage entre train et test relevé en § 2.2, et c'est le test qui fait foi. À précision 0,90, la baseline ne retrouve que {{base.test.per_label.threat.recall_at_precision_0.90:.1fP}} % des menaces et {{base.test.per_label.identity_hate.recall_at_precision_0.90:.1fP}} % des contenus haineux identitaires : le retrait automatique seul est inenvisageable sur les classes rares, d'où la zone de revue humaine (§ 1.2). Ce sont aussi les classes où l'étude des leviers de déséquilibre a le plus à gagner.</p>
+
+<h2>Références</h2>
+<ol class="refs">
+<li>Jigsaw / Conversation AI. <i>Toxic Comment Classification Challenge</i>. Kaggle, 2018.</li>
+<li>B. Mathew et al. HateXplain: A Benchmark Dataset for Explainable Hate Speech Detection. <i>AAAI</i>, 35(17), 2021.</li>
+<li>T. Davidson, D. Warmsley, M. Macy, I. Weber. Automated Hate Speech Detection and the Problem of Offensive Language. <i>ICWSM</i>, 2017.</li>
+<li>T. C. Alberto, J. V. Lochter, T. A. Almeida. TubeSpam: Comment Spam Filtering on YouTube. <i>ICMLA</i>, 2015.</li>
+<li>J. Pavlopoulos, J. Sorensen, L. Dixon, N. Thain, I. Androutsopoulos. Toxicity Detection: Does Context Really Matter? <i>ACL</i>, 2020.</li>
+<li>D. Borkan, L. Dixon, J. Sorensen, N. Thain, L. Vasserman. Nuanced Metrics for Measuring Unintended Bias with Real Data for Text Classification. <i>WWW Companion</i>, 2019.</li>
+<li>Y. Kim. Convolutional Neural Networks for Sentence Classification. <i>EMNLP</i>, 2014.</li>
+<li>B. Vidgen, D. Nguyen, H. Margetts, P. Rossini, R. Tromble. Introducing CAD: the Contextual Abuse Dataset. <i>NAACL</i>, 2021.</li>
+<li>M. Sap, D. Card, S. Gabriel, Y. Choi, N. A. Smith. The Risk of Racial Bias in Hate Speech Detection. <i>ACL</i>, 2019.</li>
+<li>K. Sechidis, G. Tsoumakas, I. Vlahavas. On the Stratification of Multi-Label Data. <i>ECML PKDD</i>, 2011.</li>
+<li>V. Sanh, L. Debut, J. Chaumond, T. Wolf. DistilBERT, a distilled version of BERT. arXiv:1910.01108, 2019.</li>
+<li>Y. Liu et al. RoBERTa: A Robustly Optimized BERT Pretraining Approach. arXiv:1907.11692, 2019.</li>
+<li>Hugging Face. Model Card for DistilRoBERTa base. huggingface.co/distilbert/distilroberta-base.</li>
+<li>Y. Kim, Y. Jernite, D. Sontag, A. M. Rush. Character-Aware Neural Language Models. <i>AAAI</i>, 2016.</li>
+<li>F. Hutter, H. Hoos, K. Leyton-Brown. An Efficient Approach for Assessing Hyperparameter Importance. <i>ICML</i>, 2014.</li>
+<li>T. Akiba, S. Sano, T. Yanase, T. Ohta, M. Koyama. Optuna: A Next-generation Hyperparameter Optimization Framework. <i>KDD</i>, 2019.</li>
+<li>C. Guo, G. Pleiss, Y. Sun, K. Q. Weinberger. On Calibration of Modern Neural Networks. <i>ICML</i>, 2017.</li>
+<li>M. Mosbach, M. Andriushchenko, D. Klakow. On the Stability of Fine-tuning BERT. <i>ICLR</i>, 2021.</li>
+<li>I. Loshchilov, F. Hutter. Decoupled Weight Decay Regularization. <i>ICLR</i>, 2019.</li>
+<li>R. Müller, S. Kornblith, G. Hinton. When Does Label Smoothing Help? <i>NeurIPS</i>, 2019.</li>
+<li>T.-Y. Lin, P. Goyal, R. Girshick, K. He, P. Dollár. Focal Loss for Dense Object Detection. <i>ICCV</i>, 2017.</li>
+<li>J. Dodge et al. Fine-Tuning Pretrained Language Models: Weight Initializations, Data Orders, and Early Stopping. arXiv:2002.06305, 2020.</li>
+<li>Z. Yang, D. Yang, C. Dyer, X. He, A. Smola, E. Hovy. Hierarchical Attention Networks for Document Classification. <i>NAACL</i>, 2016.</li>
+<li>S. Jain, B. C. Wallace. Attention is not Explanation. <i>NAACL</i>, 2019.</li>
+</ol>
+
+</body>
+</html>

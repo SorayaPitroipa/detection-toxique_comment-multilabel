@@ -1,0 +1,166 @@
+{
+  "protocol": "Baselines 0 (prédicteur constant) et 1 (TF-IDF + régression logistique).\n\nProtocole :\n  - Validation croisée à 5 plis : les 10 plis stratifiés sont regroupés par paires\n    {0,1}, {2,3}, ..., {8,9}. Le vectoriseur est ajusté dans chaque pli (pas de fuite).\n  - TF-IDF mots (1-2 grammes, 50 000 termes) + caractères (char_wb 2-5 grammes,\n    50 000 termes), tf sous-linéaire.\n  - Régression logistique L2 un contre tous, class_weight=\"balanced\", solveur liblinear.\n  - C dans {0.5, 2, 8} choisi par label sur la PR-AUC hors pli (OOF).\n  - Seuil par label : maximise le F1 sur les prédictions OOF du C retenu.\n  - Réentraînement sur tout le train, test officiel évalué une seule fois.",
+  "n_train": 155300,
+  "n_test": 63978,
+  "baseline0_constant": {
+    "test_subset_accuracy_all_zero": 0.9024,
+    "test_pr_auc_macro_equals_mean_prevalence": 0.0378,
+    "test_roc_auc": 0.5
+  },
+  "chosen": {
+    "toxic": {
+      "C": 2.0,
+      "threshold": 0.7358662486076355
+    },
+    "severe_toxic": {
+      "C": 0.5,
+      "threshold": 0.9087141752243042
+    },
+    "obscene": {
+      "C": 2.0,
+      "threshold": 0.679347038269043
+    },
+    "threat": {
+      "C": 2.0,
+      "threshold": 0.7733474969863892
+    },
+    "insult": {
+      "C": 0.5,
+      "threshold": 0.7202355861663818
+    },
+    "identity_hate": {
+      "C": 2.0,
+      "threshold": 0.8762683868408203
+    }
+  },
+  "cv_oof": {
+    "per_label": {
+      "toxic": {
+        "pr_auc_by_C": {
+          "0.5": 0.8874,
+          "2.0": 0.8913,
+          "8.0": 0.8861
+        },
+        "pr_auc": 0.8913,
+        "roc_auc": 0.9799,
+        "f1_at_threshold": 0.8039,
+        "recall_at_precision_0.90": 0.6985
+      },
+      "severe_toxic": {
+        "pr_auc_by_C": {
+          "0.5": 0.4668,
+          "2.0": 0.4621,
+          "8.0": 0.4416
+        },
+        "pr_auc": 0.4668,
+        "roc_auc": 0.9895,
+        "f1_at_threshold": 0.5083,
+        "recall_at_precision_0.90": 0.0
+      },
+      "obscene": {
+        "pr_auc_by_C": {
+          "0.5": 0.9043,
+          "2.0": 0.9054,
+          "8.0": 0.898
+        },
+        "pr_auc": 0.9054,
+        "roc_auc": 0.9916,
+        "f1_at_threshold": 0.8293,
+        "recall_at_precision_0.90": 0.7211
+      },
+      "threat": {
+        "pr_auc_by_C": {
+          "0.5": 0.4911,
+          "2.0": 0.5024,
+          "8.0": 0.5024
+        },
+        "pr_auc": 0.5024,
+        "roc_auc": 0.9925,
+        "f1_at_threshold": 0.5271,
+        "recall_at_precision_0.90": 0.0537
+      },
+      "insult": {
+        "pr_auc_by_C": {
+          "0.5": 0.8016,
+          "2.0": 0.8013,
+          "8.0": 0.7878
+        },
+        "pr_auc": 0.8016,
+        "roc_auc": 0.9843,
+        "f1_at_threshold": 0.7448,
+        "recall_at_precision_0.90": 0.3636
+      },
+      "identity_hate": {
+        "pr_auc_by_C": {
+          "0.5": 0.5037,
+          "2.0": 0.51,
+          "8.0": 0.495
+        },
+        "pr_auc": 0.51,
+        "roc_auc": 0.983,
+        "f1_at_threshold": 0.5222,
+        "recall_at_precision_0.90": 0.028
+      }
+    },
+    "pr_auc_macro": 0.6796,
+    "roc_auc_mean": 0.9868,
+    "f1_macro": 0.6559,
+    "note": "C choisi sur ces mêmes prédictions OOF : estimation légèrement optimiste"
+  },
+  "test": {
+    "per_label": {
+      "toxic": {
+        "pr_auc": 0.782,
+        "roc_auc": 0.9651,
+        "f1_at_cv_threshold": 0.6653,
+        "recall_at_precision_0.90": 0.3982
+      },
+      "severe_toxic": {
+        "pr_auc": 0.3223,
+        "roc_auc": 0.9868,
+        "f1_at_cv_threshold": 0.3785,
+        "recall_at_precision_0.90": 0.0109
+      },
+      "obscene": {
+        "pr_auc": 0.8023,
+        "roc_auc": 0.9786,
+        "f1_at_cv_threshold": 0.6913,
+        "recall_at_precision_0.90": 0.4912
+      },
+      "threat": {
+        "pr_auc": 0.4934,
+        "roc_auc": 0.9919,
+        "f1_at_cv_threshold": 0.5,
+        "recall_at_precision_0.90": 0.0711
+      },
+      "insult": {
+        "pr_auc": 0.74,
+        "roc_auc": 0.9744,
+        "f1_at_cv_threshold": 0.6523,
+        "recall_at_precision_0.90": 0.3038
+      },
+      "identity_hate": {
+        "pr_auc": 0.5827,
+        "roc_auc": 0.9856,
+        "f1_at_cv_threshold": 0.5749,
+        "recall_at_precision_0.90": 0.059
+      }
+    },
+    "pr_auc_macro": 0.6204,
+    "pr_auc_macro_ci95_bootstrap": [
+      0.604,
+      0.6375
+    ],
+    "roc_auc_mean": 0.9804,
+    "f1_macro_at_cv_thresholds": 0.577
+  },
+  "timings": {
+    "cv_fold_0_s": 916.5,
+    "cv_fold_1_s": 1092.3,
+    "cv_fold_2_s": 696.3,
+    "cv_fold_3_s": 25138.3,
+    "cv_fold_4_s": 1742.2,
+    "final_fit_s": 1419.6
+  },
+  "seconds_total": 52960.0
+}
