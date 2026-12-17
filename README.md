@@ -1,8 +1,8 @@
-# Détection multi-label de la toxicité dans des commentaires courts
+# Détection de la haine, du harcèlement et du spam dans des commentaires courts : étude des leviers d'entraînement d'un modèle de classification multi-label
 
 Projet ML/DL avancé, sujet 6 : modération automatique de contenu toxique.
-Étude de l'effet des hyperparamètres et des leviers d'entraînement (régularisation,
-optimisation, déséquilibre) sur la détection multi-label de la toxicité.
+Quels leviers d'entraînement améliorent réellement un modèle compact de détection de toxicité,
+en particulier sur les classes rares, et ces conclusions restent-elles vraies pour un modèle pré-entraîné ?
 
 ## Documents
 
