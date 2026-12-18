@@ -41,6 +41,17 @@ reports/             statistiques (JSON), figures, bibliographie, note de cadrag
    .venv/Scripts/python src/build_note.py         # documents PDF (Microsoft Edge requis pour l'export)
    ```
 
+5. Entraîner les modèles (GPU conseillé) et les comparer à la baseline :
+   ```
+   python -m pytest tests -q
+   python src/train.py configs/D_default.json --seeds 0 1 2   # -> runs/D_default/seed*/
+   python src/train.py configs/A_default.json --seeds 0 1 2
+   python src/compare_runs.py D_default A_default           # -> reports/lot1_comparaison.json
+   ```
+   Sur Kaggle, le notebook `notebooks/kaggle_lot1.ipynb` enchaîne ces étapes
+   (accélérateur GPU et accès Internet activés) et regroupe les résultats dans `runs.zip`.
+   Toute option d'une configuration se modifie sans éditer le fichier : `--set optim.lr=0.0005 loss.type=focal`.
+
 Toutes les règles (normalisation, seuils, graines) sont écrites en tête de chaque script
 et recopiées dans les fichiers JSON produits.
 
@@ -53,4 +64,5 @@ et recopiées dans les fichiers JSON produits.
 | `reports/baseline_results.json` | baseline TF-IDF + régression logistique (validation croisée et test) |
 | `reports/other_corpora_stats.json` | tailles et répartitions de HateXplain, Davidson et al., YouTube Spam |
 | `reports/model_measures.json` | paramètres et latence CPU des architectures A et D |
+| `runs/<configuration>/seed<k>/` | métriques de validation et de test, historique, probabilités |
 | `reports/references.bib` | bibliographie vérifiée |

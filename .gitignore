@@ -9,3 +9,7 @@ reports/_brouillon_*
 reports/*.tmp.pdf
 /Document sans titre.pdf
 /Etude_de_cadrage_Soraya.pdf
+
+# Cache d'encodage et essais locaux
+data/processed/cache/
+runs/_essai_*/

@@ -14,8 +14,18 @@ from __future__ import annotations
 
 import torch
 from torch import nn
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
 N_LABELS = 6
+
+
+def run_rnn(rnn: nn.GRU, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """GRU sur séquences compactées : le remplissage n'influence pas les états cachés."""
+    lengths = mask.sum(dim=1).clamp(min=1).cpu()
+    packed = pack_padded_sequence(x, lengths, batch_first=True, enforce_sorted=False)
+    h, _ = rnn(packed)
+    h, _ = pad_packed_sequence(h, batch_first=True, total_length=x.size(1))
+    return h
 N_CASE_FEATURES = 4  # tout en majuscules, initiale majuscule, contient un chiffre, contient un symbole
 
 
@@ -60,7 +70,7 @@ class BiGRUAtt(nn.Module):
     def forward(self, tokens: torch.Tensor) -> torch.Tensor:
         mask = tokens != 0
         x = self.emb_drop(self.emb(tokens).transpose(1, 2)).transpose(1, 2)
-        h, _ = self.rnn(x)
+        h = run_rnn(self.rnn, x, mask)
         return self.head(self.pool(h, mask))
 
 
@@ -111,5 +121,5 @@ class Hybrid(nn.Module):
         mask = words != 0
         x = torch.cat([self.emb(words), self.chars(chars), case], dim=-1)
         x = self.emb_drop(x.transpose(1, 2)).transpose(1, 2)
-        h, _ = self.rnn(x)
+        h = run_rnn(self.rnn, x, mask)
         return self.head(self.pool(h, mask))

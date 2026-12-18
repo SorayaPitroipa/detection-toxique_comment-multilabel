@@ -1,0 +1,11 @@
+{
+  "arch": "A",
+  "train_folds": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "val_fold": 0,
+  "encoding": {"vocab_size": 32000, "max_len": 256},
+  "model": {"emb_dim": 200, "hidden": 128, "layers": 2, "dropout": 0.3, "emb_dropout": 0.2},
+  "optim": {"lr": 0.001, "weight_decay": 0.01, "warmup_frac": 0.05, "schedule": "cosine",
+            "clip": 1.0, "epochs": 5, "batch_size": 64},
+  "loss": {"type": "bce", "gamma": 2.0, "label_smoothing": 0.0, "class_weights": "none"},
+  "eval_test": true
+}
